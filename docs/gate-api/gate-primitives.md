@@ -39,7 +39,7 @@ Selects the highest-scoring option from `2` to `64` choices.
 
 ## 2. Yes/No (`yes_no` / `yes_no_batch`)
 
-Evaluates whether a statement holds for the input. For text inputs, Gate uses the unified **33-dataset NLI zero-shot cross-encoder** (`deberta-v3-xsmall-zeroshot-v1.1-all-33`) with contrastive hypotheses (`{statement}` vs `This is not true: {statement}`), handling negation, sarcasm, safety rules, and prompt injections natively.
+Evaluates whether a statement holds for the input. For text inputs, Gate uses the unified `weavetab/gate-2` distilled NLI cross-encoder (`61.34 MB` INT8) with single-pass calibrated entailment margin (`T_yn = 1.8`, `bias = 0.5`), handling negation, sarcasm, safety rules, and prompt injections natively. For images, it scores contrastive UI/visual prompts against a Platt-calibrated TinyCLIP-ViT-8M encoder.
 
 **Returns (`YesNo`):**
 - `answer` (`boolean`): `true` when `probability >= 0.5`

@@ -28,6 +28,14 @@ All numbers below were measured on a **Windows 4-core CPU (no GPU)** against Goo
 | **Content-Policy Blocks** | **`0`** (100% local) | **`0`** (100% local) | **`5`** (`400 prohibited_content`) |
 | **Cost & Shipped ONNX Footprint** | **`$0`** · `86.00 MB` (`61.34 MB` + `24.67 MB`) | **`$0`** · `99.95 MB` | `$0.10` per 1M input tokens |
 
+## Visual Comparisons
+
+![Chart 1: Zero-Shot Accuracy Across 8 Blind Suites](/images/gate/chart1_gate_accuracy.png?v=2.0)
+
+![Chart 2: Per-Decision Latency & Calibration](/images/gate/chart2_gate_latency.png?v=2.0)
+
+![Chart 3: Gate v2.0 Batch Scaling & Scorecard](/images/gate/chart3_gate_scaling.png?v=2.0)
+
 ## Reproducing Locally
 
 ```bash
