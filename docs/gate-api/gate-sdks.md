@@ -3,6 +3,7 @@ title: "SDK Architecture & Config"
 product: gate
 section: gate-api
 order: 2
+icon: Cpu
 description: "Multi-language SDK layout, GateConfig options, low-end PC thread guardrails, and environment overrides."
 ---
 

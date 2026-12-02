@@ -3,6 +3,7 @@ title: "Introduction"
 product: gate
 section: gate-get-started
 order: 1
+icon: BookOpen
 description: "Local-first multimodal zero-shot decision engine in Rust + INT8 ONNX for Node.js, Python, Rust, and C."
 ---
 

@@ -3,6 +3,7 @@ title: "Decision Primitives"
 product: gate
 section: gate-api
 order: 1
+icon: Layers
 description: "Complete API reference for decide, yes_no, score, batch variants, return types, and calibration math."
 ---
 

@@ -3,6 +3,7 @@ title: "Quickstart"
 product: gate
 section: gate-get-started
 order: 2
+icon: Zap
 description: "Install and run Weavetab Gate (single & 10k batch) in TypeScript/Node.js, Python, and Rust."
 ---
 
