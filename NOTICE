@@ -1,9 +1,9 @@
-Weavetab Gate
+Weavetab Gate v2.0 (https://huggingface.co/weavetab/gate-2)
 Copyright 2026 Weavetab (https://weavetab.dev)
 
 This product includes original Rust runtime, multimodal routing, caching,
-calibration, and multi-language SDKs (Node.js, Python, C ABI) developed by
-Weavetab under the Apache License, Version 2.0.
+calibration, fine-tuned v2.0 weights, and multi-language SDKs (Node.js, Python, C ABI)
+developed by Weavetab under the Apache License, Version 2.0.
 
 Third-Party Model Weights & Upstream Attribution:
 

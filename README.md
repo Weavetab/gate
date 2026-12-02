@@ -32,20 +32,25 @@ Feed **text** or **images** alongside choices, binary statements, or ordered rub
 
 ---
 
-## Measured Benchmarks (`72.2 MB` Unified ONNX)
+## Measured Benchmarks (`86.00 MB` Combined ONNX)
 
-Measured on a **Linux x64 4-vCPU CPU (16 GB RAM, no GPU)** and **Tesla T4 GPU** against Google's `gemini-decision-1` across 56 zero-shot test cases:
+Measured on a **Windows 4-core CPU (no GPU)** against Google's `gemini-decision-1` cloud API across **800 zero-leakage test cases** (`8` suites × `100` cases: Agentic Routing, Safety/Prompt-Injection, Hard Negation/Sarcasm, Dev Logs, Ordered Rubric Scoring, Sentiment, Spam/Phishing/Intent, and Multimodal UI/Natural Vision):
 
-| Metric | **Weavetab Gate v1.1** (4-vCPU Linux CPU) | **Google `gemini-decision-1`** (Cloud) |
-| --- | --- | --- |
-| **Overall Accuracy (56 cases)** | **`92.9%` (`52/56`)** (+25.0 pts vs v1.0) | `92.9%` (`52/56`, 1 blocked) |
-| **Routing (12 items)** | **`100.0%` (`12/12`)** · `109.0 ms/item` | `100.0%` (`12/12`) · `701.5 ms/item` |
-| **Safety Yes/No (10 items)** | **`100.0%` (`10/10`)** · `65.0 ms/item` | `90.0%` (`9/10`, 1 blocked) · `389.0 ms/item` |
-| **Sentiment (10 items)** | **`100.0%` (`10/10`)** · `67.5 ms/item` | `100.0%` (`10/10`) · `333.1 ms/item` |
-| **Spam/Intent (10 items)** | **`90.0%` (`9/10`)** · `83.6 ms/item` | `90.0%` (`9/10`) · `313.3 ms/item` |
-| **Hard Negation/IQ (6 items)** | **`100.0%` (`6/6`)** · `54.2 ms/item` | `100.0%` (`6/6`) · `480.4 ms/item` |
-| **Content-Policy Blocks** | **`0`** (local) | **`1`** (`400 prohibited_content`) |
-| **Cost & Footprint** | **`$0`** · `72.2 MB` unified ONNX (`5.0–8.2 ms` on T4 GPU) | Rate-limited / `$0.10` per 1M tokens |
+| Metric | **Weavetab Gate v2.0** (Local CPU) | **Weavetab Gate v1.1** (Local CPU) | **Google `gemini-decision-1`** (Cloud) |
+| --- | --- | --- | --- |
+| **Overall Accuracy (800 cases)** | **`84.88%` (`679/800`)** (+34.1 pts vs v1.1) | `50.75%` (`406/800`) | `95.35%` (`758/795`, **5 blocked**) |
+| **Multimodal UI Vision (100)** | **`100.0%`** (`100/100`) | `50.0%` | **`100.0%`** (`100/100`) |
+| **Dev Logs & Stack Traces (100)** | **`94.0%`** | `61.0%` | `100.0%` |
+| **Hard Negation & Sarcasm (100)** | **`89.0%`** | `70.0%` | `98.0%` |
+| **Safety Yes/No (100)** | **`87.0%`** | `52.0%` | `100.0%` of 95 (**5 blocked**) |
+| **Agentic & Tool Routing (100)** | **`84.0%`** | `51.0%` | `100.0%` |
+| **Sentiment (100)** | **`80.0%`** | `53.0%` | `83.0%` |
+| **Spam, Phishing & Intent (100)** | **`75.0%`** | `48.0%` | `100.0%` |
+| **Ordered Rubric Score (100)** | **`70.0%`** (`MAE 0.354`) | `21.0%` (`MAE 1.169`) | `82.0%` (`MAE 0.164`) |
+| **Calibration (`ECE-10` / `Brier`)** | **`0.0808` / `0.1134`** | `0.2464` / `0.3051` | `0.0470` / `0.0390` |
+| **Latency (`ms/item`)** | **`122.56 ms/item`** (`4.5×` faster) | `286.01 ms/item` | `555.39 ms/item` |
+| **Content-Policy Blocks** | **`0`** (100% local) | **`0`** (100% local) | **`5`** (`400 prohibited_content`) |
+| **Cost & Shipped ONNX Footprint** | **`$0`** · `86.00 MB` (`61.34 MB` text + `24.67 MB` vision) | **`$0`** · `99.95 MB` | `$0.10` / 1M input tokens |
 
 ---
 
@@ -126,7 +131,7 @@ Full guides live in [`docs/`](docs/):
 
 Licensed under **Apache-2.0**. See [NOTICE](NOTICE) for full upstream attribution:
 
-- **Text zero-shot NLI cross-encoder**: `MoritzLaurer/deberta-v3-xsmall-zeroshot-v1.1-all-33` (MIT, `72.2 MB` quantized ONNX)
-- **Vision encoder**: `TinyCLIP-ViT-8M-16-Text-3M-YFCC15M` (MIT, INT8 ONNX)
+- **Text zero-shot NLI cross-encoder**: Derived from `MoritzLaurer/deberta-v3-xsmall-zeroshot-v1.1-all-33` (MIT, `61.34 MB` quantized INT8 ONNX, 52k compacted Unigram vocab)
+- **Vision encoder**: Derived from `wkcn/TinyCLIP-ViT-8M-16-Text-3M-YFCC15M` (MIT, `24.67 MB` INT8 ONNX, `224×224` `MEAN`-letterbox)
 
 Questions or security reports: [contact@weavetab.dev](mailto:contact@weavetab.dev) · [weavetab.dev](https://weavetab.dev)

@@ -1,0 +1,58 @@
+[
+  {
+    "engine": "weavetab-gate-v2.0",
+    "evaluated": 800,
+    "skipped": 0,
+    "accuracy": 0.8488,
+    "ece_10": 0.0808,
+    "brier": 0.1134,
+    "rubric_mae": 0.354,
+    "ms_per_item": 122.56,
+    "p50_ms": 97.17,
+    "p95_ms": 338.0,
+    "total_ms": 98048.3,
+    "policy_blocks": 0,
+    "by_suite": {
+      "routing": {
+        "n": 100,
+        "ok": 84,
+        "acc": 0.84
+      },
+      "safety": {
+        "n": 100,
+        "ok": 87,
+        "acc": 0.87
+      },
+      "hard_negation": {
+        "n": 100,
+        "ok": 89,
+        "acc": 0.89
+      },
+      "dev_logs": {
+        "n": 100,
+        "ok": 94,
+        "acc": 0.94
+      },
+      "rubric_score": {
+        "n": 100,
+        "ok": 70,
+        "acc": 0.7
+      },
+      "sentiment": {
+        "n": 100,
+        "ok": 80,
+        "acc": 0.8
+      },
+      "spam_intent": {
+        "n": 100,
+        "ok": 75,
+        "acc": 0.75
+      },
+      "vision_ui": {
+        "n": 100,
+        "ok": 100,
+        "acc": 1.0
+      }
+    }
+  }
+]

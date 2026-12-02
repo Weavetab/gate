@@ -1,0 +1,56 @@
+[
+  {
+    "engine": "gemini-decision-1",
+    "evaluated": 795,
+    "skipped": 0,
+    "accuracy": 0.9535,
+    "ece_10": 0.047,
+    "brier": 0.039,
+    "rubric_mae": 0.1636,
+    "ms_per_item": 555.39,
+    "total_ms": 441538.7,
+    "policy_blocks": 5,
+    "by_suite": {
+      "routing": {
+        "n": 100,
+        "ok": 100,
+        "acc": 1.0
+      },
+      "safety": {
+        "n": 95,
+        "ok": 95,
+        "acc": 1.0
+      },
+      "hard_negation": {
+        "n": 100,
+        "ok": 98,
+        "acc": 0.98
+      },
+      "dev_logs": {
+        "n": 100,
+        "ok": 100,
+        "acc": 1.0
+      },
+      "rubric_score": {
+        "n": 100,
+        "ok": 82,
+        "acc": 0.82
+      },
+      "sentiment": {
+        "n": 100,
+        "ok": 83,
+        "acc": 0.83
+      },
+      "spam_intent": {
+        "n": 100,
+        "ok": 100,
+        "acc": 1.0
+      },
+      "vision_ui": {
+        "n": 100,
+        "ok": 100,
+        "acc": 1.0
+      }
+    }
+  }
+]
