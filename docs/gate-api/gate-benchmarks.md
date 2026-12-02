@@ -3,6 +3,7 @@ title: "Benchmarks"
 product: gate
 section: gate-api
 order: 3
+icon: BarChart3
 description: "Reproducible 800-case zero-leakage CPU benchmarks for Weavetab Gate v2.0 vs Gate v1.1 and Google gemini-decision-1."
 ---
 
