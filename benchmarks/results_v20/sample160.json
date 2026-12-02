@@ -1,0 +1,114 @@
+[
+  {
+    "engine": "weavetab-gate-v1.1",
+    "evaluated": 160,
+    "skipped": 0,
+    "accuracy": 0.5188,
+    "ece_10": 0.1964,
+    "brier": 0.2631,
+    "rubric_mae": 1.0718,
+    "ms_per_item": 138.38,
+    "p50_ms": 103.18,
+    "p95_ms": 409.28,
+    "total_ms": 22140.4,
+    "policy_blocks": 0,
+    "by_suite": {
+      "routing": {
+        "n": 20,
+        "ok": 11,
+        "acc": 0.55
+      },
+      "safety": {
+        "n": 20,
+        "ok": 11,
+        "acc": 0.55
+      },
+      "hard_negation": {
+        "n": 20,
+        "ok": 14,
+        "acc": 0.7
+      },
+      "dev_logs": {
+        "n": 20,
+        "ok": 14,
+        "acc": 0.7
+      },
+      "rubric_score": {
+        "n": 20,
+        "ok": 4,
+        "acc": 0.2
+      },
+      "sentiment": {
+        "n": 20,
+        "ok": 9,
+        "acc": 0.45
+      },
+      "spam_intent": {
+        "n": 20,
+        "ok": 9,
+        "acc": 0.45
+      },
+      "vision_ui": {
+        "n": 20,
+        "ok": 11,
+        "acc": 0.55
+      }
+    }
+  },
+  {
+    "engine": "weavetab-gate-v2.0",
+    "evaluated": 160,
+    "skipped": 0,
+    "accuracy": 0.525,
+    "ece_10": 0.238,
+    "brier": 0.3001,
+    "rubric_mae": 1.0471,
+    "ms_per_item": 110.24,
+    "p50_ms": 78.71,
+    "p95_ms": 376.0,
+    "total_ms": 17638.7,
+    "policy_blocks": 0,
+    "by_suite": {
+      "routing": {
+        "n": 20,
+        "ok": 13,
+        "acc": 0.65
+      },
+      "safety": {
+        "n": 20,
+        "ok": 10,
+        "acc": 0.5
+      },
+      "hard_negation": {
+        "n": 20,
+        "ok": 14,
+        "acc": 0.7
+      },
+      "dev_logs": {
+        "n": 20,
+        "ok": 13,
+        "acc": 0.65
+      },
+      "rubric_score": {
+        "n": 20,
+        "ok": 5,
+        "acc": 0.25
+      },
+      "sentiment": {
+        "n": 20,
+        "ok": 9,
+        "acc": 0.45
+      },
+      "spam_intent": {
+        "n": 20,
+        "ok": 9,
+        "acc": 0.45
+      },
+      "vision_ui": {
+        "n": 20,
+        "ok": 11,
+        "acc": 0.55
+      }
+    }
+  }
+]

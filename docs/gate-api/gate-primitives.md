@@ -12,9 +12,9 @@ Every modality (`Text` or `ImageBytes`) flows through three typed decision primi
 
 | Question Type | Single API | Batch API (up to 10,000) | Primary Engine |
 |---|---|---|---|
-| **Choice** | `decide(input, choices)` | `decide_batch(inputs, choices)` | `deberta-v3-xsmall-zeroshot-v1.1-all-33` (text) / `TinyCLIP` (image) |
-| **Yes/No** | `yes_no(input, statement)` | `yes_no_batch(inputs, statement)` | `deberta-v3-xsmall-zeroshot-v1.1-all-33` NLI (text) / `TinyCLIP` (image) |
-| **Score** | `score(input, levels)` | `score_batch(inputs, levels)` | `deberta-v3-xsmall-zeroshot-v1.1-all-33` (text) / `TinyCLIP` (image) |
+| **Choice** | `decide(input, choices)` | `decide_batch(inputs, choices)` | `weavetab/gate-2` NLI (`61.34 MB` INT8) / UI-tuned `TinyCLIP` (`24.67 MB` INT8) |
+| **Yes/No** | `yes_no(input, statement)` | `yes_no_batch(inputs, statement)` | `weavetab/gate-2` NLI (`T=1.8, bias=0.5`) / contrastive `TinyCLIP` Platt-calibrated |
+| **Score** | `score(input, levels)` | `score_batch(inputs, levels)` | `weavetab/gate-2` ordinal NLI (`T=0.3`) / `TinyCLIP` visual state |
 
 ---
 
@@ -33,7 +33,7 @@ Selects the highest-scoring option from `2` to `64` choices.
 1. Hashes every `(input, choices)` pair via FNV-1a and resolves `RingCache` hits first.
 2. Deduplicates identical uncached inputs inside the batch.
 3. Length-buckets `(input, hypothesis)` pairs into `B = 16` micro-batches padded only to each micro-batch's max sequence length.
-4. Scores via NLI entailment margin (`entailment - contradiction`) + temperature-scaled softmax ($T = 1.5$).
+4. Scores via NLI entailment margin (`entailment - contradiction`) + fitted per-primitive temperature scaling (`T_decide = 0.85`, `T_score = 0.3`, `T_yn = 1.8`, `bias = 0.5`).
 
 ---
 

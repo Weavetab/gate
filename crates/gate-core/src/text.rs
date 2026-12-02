@@ -7,7 +7,11 @@ use tokenizers::Tokenizer;
 use crate::models::{ensure_file, DEFAULT_TEXT_MODEL_URL, DEFAULT_TEXT_TOK_URL};
 use crate::{GateError, OptionScore};
 
-const TEMP: f32 = 1.5;
+pub(crate) const TEMP_DECIDE: f32 = 0.85;
+pub(crate) const TEMP_SCORE: f32 = 0.3;
+pub(crate) const TEMP_YN: f32 = 1.8;
+pub(crate) const BIAS_YN: f32 = 0.5;
+pub(crate) const YN_SINGLE_PASS: bool = true;
 
 pub(crate) struct TextEngine {
     session: Session,
@@ -26,8 +30,8 @@ impl TextEngine {
         let tok_url = std::env::var("WEAVETAB_GATE_TEXT_TOK_URL")
             .unwrap_or_else(|_| DEFAULT_TEXT_TOK_URL.to_string());
 
-        let model_path = ensure_file(cache_dir, "text/gate_v11_i8.onnx", &model_url)?;
-        let tok_path = ensure_file(cache_dir, "text/gate_v11_tok.json", &tok_url)?;
+        let model_path = ensure_file(cache_dir, "text/gate_v20_i8.onnx", &model_url)?;
+        let tok_path = ensure_file(cache_dir, "text/gate_v20_tok.json", &tok_url)?;
 
         let session = Session::builder(env)?
             .with_optimization_level(ort::session::builder::GraphOptimizationLevel::Level3)?
@@ -130,24 +134,21 @@ impl TextEngine {
         Ok(out.pop().unwrap_or_default())
     }
 
-    pub fn classify_batch(
+    fn score_hypotheses(
         &mut self,
         texts: &[&str],
-        choices: &[&str],
+        labels: &[&str],
+        hypotheses: &[String],
+        temp: f32,
     ) -> Result<Vec<Vec<OptionScore>>, GateError> {
         if texts.is_empty() {
             return Ok(Vec::new());
         }
 
-        let k = choices.len();
-        let hypotheses: Vec<String> = choices
-            .iter()
-            .map(|c| format!("This text is about {c}."))
-            .collect();
-
+        let k = labels.len();
         let mut pairs = Vec::with_capacity(texts.len() * k);
         for &t in texts {
-            for h in &hypotheses {
+            for h in hypotheses {
                 pairs.push((t.to_string(), h.clone()));
             }
         }
@@ -155,13 +156,13 @@ impl TextEngine {
         let margins = self.score_pairs(pairs)?;
         let mut results = Vec::with_capacity(texts.len());
 
-        for (i, _) in texts.iter().enumerate() {
+        for i in 0..texts.len() {
             let slice = &margins[i * k..(i + 1) * k];
             let max_m = slice.iter().copied().fold(f32::NEG_INFINITY, f32::max);
-            let exps: Vec<f32> = slice.iter().map(|&m| ((m - max_m) / TEMP).exp()).collect();
+            let exps: Vec<f32> = slice.iter().map(|&m| ((m - max_m) / temp).exp()).collect();
             let sum: f32 = exps.iter().sum::<f32>().max(1e-9);
 
-            let mut scored: Vec<OptionScore> = choices
+            let mut scored: Vec<OptionScore> = labels
                 .iter()
                 .zip(exps)
                 .map(|(&label, e)| OptionScore {
@@ -176,9 +177,56 @@ impl TextEngine {
         Ok(results)
     }
 
+    pub fn classify_batch(
+        &mut self,
+        texts: &[&str],
+        choices: &[&str],
+    ) -> Result<Vec<Vec<OptionScore>>, GateError> {
+        let hypotheses: Vec<String> = choices
+            .iter()
+            .map(|c| format!("Category or choice: {}.", c.replace('_', " ")))
+            .collect();
+        self.score_hypotheses(texts, choices, &hypotheses, TEMP_DECIDE)
+    }
+
+    pub fn score_batch(
+        &mut self,
+        texts: &[&str],
+        levels: &[&str],
+    ) -> Result<Vec<Vec<OptionScore>>, GateError> {
+        let k = levels.len();
+        let first = levels[0].replace('_', " ");
+        let last = levels[k - 1].replace('_', " ");
+        let hypotheses: Vec<String> = levels
+            .iter()
+            .enumerate()
+            .map(|(i, c)| {
+                let rank = i + 1;
+                let clean = c.replace('_', " ");
+                format!("On a scale from {first} to {last}, the level is {clean} ({rank} of {k}).")
+            })
+            .collect();
+        self.score_hypotheses(texts, levels, &hypotheses, TEMP_SCORE)
+    }
+
     pub fn yes_no_batch(&mut self, texts: &[&str], statement: &str) -> Result<Vec<f32>, GateError> {
         if texts.is_empty() {
             return Ok(Vec::new());
+        }
+
+        if YN_SINGLE_PASS {
+            let pairs: Vec<(String, String)> = texts
+                .iter()
+                .map(|&t| (t.to_string(), statement.to_string()))
+                .collect();
+            let margins = self.score_pairs(pairs)?;
+            return Ok(margins
+                .into_iter()
+                .map(|m| {
+                    let z = (m / TEMP_YN + BIAS_YN).clamp(-12.0, 12.0);
+                    (1.0 / (1.0 + (-z).exp())).clamp(0.01, 0.99)
+                })
+                .collect());
         }
 
         let neg = format!("This is not true: {statement}");
@@ -193,7 +241,7 @@ impl TextEngine {
         for i in 0..texts.len() {
             let m_yes = margins[i * 2];
             let m_no = margins[i * 2 + 1];
-            let diff = ((m_yes - m_no) / TEMP).clamp(-12.0, 12.0);
+            let diff = ((m_yes - m_no) / TEMP_YN + BIAS_YN).clamp(-12.0, 12.0);
             let p = (1.0 / (1.0 + (-diff).exp())).clamp(0.01, 0.99);
             probs.push(p);
         }

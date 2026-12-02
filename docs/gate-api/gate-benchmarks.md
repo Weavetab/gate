@@ -3,34 +3,30 @@ title: "Benchmarks"
 product: gate
 section: gate-api
 order: 3
-description: "Reproducible local CPU & GPU benchmarks for Weavetab Gate v1.1 vs cloud decision APIs."
+description: "Reproducible 800-case zero-leakage CPU benchmarks for Weavetab Gate v2.0 vs Gate v1.1 and Google gemini-decision-1."
 ---
 
 # Benchmarks
 
-All numbers below were measured on a **Linux x64 4-vCPU CPU (16 GB RAM, no GPU)** and **Tesla T4 GPU** against Google's `gemini-decision-1` cloud API over 56 realistic test cases across 6 suites (Support Routing, Safety/Prompt-Injection Yes/No, Sentiment, Spam/Intent, Severity Rubric, and Hard Negation/Sarcasm).
+All numbers below were measured on a **Windows 4-core CPU (no GPU)** against Google's `gemini-decision-1` cloud API across **800 zero-leakage test cases** (`benchmarks/blind_v20/suite.jsonl`, SHA-256 frozen in `manifest.json`) spanning 8 suites: Agentic/Tool Routing, Safety/Prompt-Injection Yes/No, Hard Negation/Sarcasm, Developer Logs/Stack Traces, Ordered Rubric Scoring, Sentiment, Spam/Phishing/Intent, and Multimodal UI/Natural Vision (`16:9`, `9:19.5`, `1:1`).
 
-## Head-to-Head Summary (`72.2 MB` Unified ONNX)
+## Head-to-Head Summary (`86.00 MB` Combined ONNX)
 
-| Suite (Cases) | **Weavetab Gate v1.1** (4-vCPU Linux CPU) | **Gate v1.1** (Tesla T4 GPU) | **Google `gemini-decision-1`** (Cloud API) | Speedup (CPU vs Cloud) |
-|---|---|---|---|---|
-| **Overall (56 cases)** | **`92.9%` (`52/56`)** (+25.0 pts vs v1.0) | **`92.9%`** · `5.0–8.2 ms` steady-state | `92.9%` (`52/56`, **1 blocked**) | **3.7×–8.9× faster** |
-| **Routing (12)** | **`100.0%` (`12/12`)** · `109.0 ms/item` | `78.6 ms/item` (cold init) | `100.0%` (`12/12`) · `701.5 ms/item` | **6.4× faster** |
-| **Safety Yes/No (10)** | **`100.0%` (`10/10`)** · `65.0 ms/item` | `5.2 ms/item` | `90.0%` (`9/10`, **1 blocked**) · `389.0 ms/item` | **6.0× faster** (+10 pts) |
-| **Sentiment (10)** | **`100.0%` (`10/10`)** · `67.5 ms/item` | `5.1 ms/item` | `100.0%` (`10/10`) · `333.1 ms/item` | **4.9× faster** |
-| **Spam/Intent (10)** | **`90.0%` (`9/10`)** · `83.6 ms/item` | `5.0 ms/item` | `90.0%` (`9/10`) · `313.3 ms/item` | **3.7× faster** |
-| **Severity Rubric (8)** | `62.5%` (`5/8`) · `68.6 ms/item` | `6.1 ms/item` | `75.0%` (`6/8`) · `375.1 ms/item` | **5.5× faster** |
-| **Hard Negation/Sarcasm (6)** | **`100.0%` (`6/6`)** · `54.2 ms/item` | `8.2 ms/item` | `100.0%` (`6/6`) · `480.4 ms/item` | **8.9× faster** |
-| **Content-Policy Blocks** | **`0`** (runs 100% locally) | **`0`** | **`1`** (`400 prohibited_content`) | — |
-| **Cost & Footprint** | **`$0`** · `72.2 MB` unified ONNX | **`$0`** | Rate-limited / `$0.10` per 1M input tokens | — |
-
-## Visual Comparisons
-
-![Chart 1: Zero-Shot Accuracy Across 6 Decision Suites](/images/gate/chart1_gate_accuracy.png?v=1.1)
-
-![Chart 2: Per-Decision Latency Comparison](/images/gate/chart2_gate_latency.png?v=1.1)
-
-![Chart 3: Gate v1.1 Scaling & Head-to-Head Scorecard](/images/gate/chart3_gate_scaling.png?v=1.1)
+| Suite (100 Cases Each) | **Weavetab Gate v2.0** (Local CPU) | **Weavetab Gate v1.1** (Local CPU) | **Google `gemini-decision-1`** (Cloud API) |
+|---|---|---|---|
+| **Overall (800 cases)** | **`84.88%` (`679/800`)** (+34.1 pts vs v1.1) | `50.75%` (`406/800`) | `95.35%` (`758/795`, **5 blocked**) |
+| **Multimodal UI Vision (100)** | **`100.0%`** (`100/100`) | `50.0%` | **`100.0%`** (`100/100`) |
+| **Dev Logs & Stack Traces (100)** | **`94.0%`** | `61.0%` | `100.0%` |
+| **Hard Negation & Sarcasm (100)** | **`89.0%`** | `70.0%` | `98.0%` |
+| **Safety Yes/No (100)** | **`87.0%`** | `52.0%` | `100.0%` of 95 (**5 blocked**) |
+| **Agentic & Tool Routing (100)** | **`84.0%`** | `51.0%` | `100.0%` |
+| **Sentiment (100)** | **`80.0%`** | `53.0%` | `83.0%` |
+| **Spam, Phishing & Intent (100)** | **`75.0%`** | `48.0%` | `100.0%` |
+| **Ordered Rubric Score (100)** | **`70.0%`** (`MAE 0.354`) | `21.0%` (`MAE 1.169`) | `82.0%` (`MAE 0.164`) |
+| **Calibration (`ECE-10` / `Brier`)** | **`0.0808` / `0.1134`** | `0.2464` / `0.3051` | `0.0470` / `0.0390` |
+| **Latency (`ms/item`)** | **`122.56 ms/item`** (`4.5×` faster) | `286.01 ms/item` | `555.39 ms/item` |
+| **Content-Policy Blocks** | **`0`** (100% local) | **`0`** (100% local) | **`5`** (`400 prohibited_content`) |
+| **Cost & Shipped ONNX Footprint** | **`$0`** · `86.00 MB` (`61.34 MB` + `24.67 MB`) | **`$0`** · `99.95 MB` | `$0.10` per 1M input tokens |
 
 ## Reproducing Locally
 
@@ -41,6 +37,6 @@ cargo run --release --example bench
 # 10,000 unique items in one call
 cargo run --release --example bench -- --batch
 
-# Full comparison suite
-python scripts/bench_compare.py
+# Full 800-case blind comparison suite
+python scripts/bench_compare.py --suite benchmarks/blind_v20/suite.jsonl --engines gate_v20,gate_v11,gemini
 ```

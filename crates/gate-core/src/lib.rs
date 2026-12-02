@@ -207,29 +207,8 @@ impl Gate {
     }
 
     pub fn score(&self, input: Input<'_>, levels: &[&str]) -> Result<Score, GateError> {
-        let d = self.decide(input, levels)?;
-        let expected = levels
-            .iter()
-            .enumerate()
-            .map(|(i, lvl)| {
-                let p = d
-                    .scores
-                    .iter()
-                    .find(|s| s.label == *lvl)
-                    .map(|s| s.score)
-                    .unwrap_or(0.0);
-                (i as f32) * p
-            })
-            .sum();
-        Ok(Score {
-            level: d.choice,
-            expected,
-            confidence: d.confidence,
-            legend: levels.iter().map(|s| (*s).to_string()).collect(),
-            scores: d.scores,
-            cached: d.cached,
-            latency_ms: d.latency_ms,
-        })
+        let mut out = self.score_batch(&[input], levels)?;
+        Ok(out.pop().expect("single score resolved"))
     }
 
     pub fn decide_batch(
@@ -325,33 +304,30 @@ impl Gate {
             }
         }
 
-        for i in img_indices {
-            if let Some(scores) = guard.cache.get(keys[i]) {
+        if !img_indices.is_empty() {
+            let env = guard.env.as_ref().unwrap().clone();
+            if guard.vision.is_none() {
+                guard.vision = Some(VisionEngine::load(&env, &self.dir, self.threads)?);
+            }
+            let imgs: Vec<&[u8]> = img_indices
+                .iter()
+                .filter_map(|&i| match inputs[i] {
+                    Input::ImageBytes(b) => Some(b),
+                    _ => None,
+                })
+                .collect();
+            let batch_scores = guard.vision.as_mut().unwrap().classify_batch(&imgs, choices)?;
+            for (i, scores) in img_indices.into_iter().zip(batch_scores) {
+                guard.cache.put(keys[i], scores.clone());
                 let top = &scores[0];
                 out[i] = Some(Decision {
                     choice: top.label.clone(),
                     confidence: top.score,
                     scores,
-                    cached: true,
+                    cached: false,
                     latency_ms: 0,
                 });
-                continue;
             }
-            let Input::ImageBytes(b) = inputs[i] else { continue };
-            let env = guard.env.as_ref().unwrap().clone();
-            if guard.vision.is_none() {
-                guard.vision = Some(VisionEngine::load(&env, &self.dir, self.threads)?);
-            }
-            let scores = guard.vision.as_mut().unwrap().classify(b, choices)?;
-            guard.cache.put(keys[i], scores.clone());
-            let top = &scores[0];
-            out[i] = Some(Decision {
-                choice: top.label.clone(),
-                confidence: top.score,
-                scores,
-                cached: false,
-                latency_ms: 0,
-            });
         }
 
         let elapsed = t0.elapsed().as_millis() as u64;
@@ -468,21 +444,13 @@ impl Gate {
         }
 
         if !img_indices.is_empty() {
-            let yes = format!("yes: {question}");
-            let no = format!("no: {question}");
             for i in img_indices {
                 let Input::ImageBytes(b) = inputs[i] else { continue };
                 let env = guard.env.as_ref().unwrap().clone();
                 if guard.vision.is_none() {
                     guard.vision = Some(VisionEngine::load(&env, &self.dir, self.threads)?);
                 }
-                let scores = guard.vision.as_mut().unwrap().classify(b, &[&yes, &no])?;
-                let p = scores
-                    .iter()
-                    .find(|s| s.label == yes)
-                    .map(|s| s.score)
-                    .unwrap_or(0.5)
-                    .clamp(0.01, 0.99);
+                let p = guard.vision.as_mut().unwrap().yes_no(b, question)?;
                 guard.cache.put(
                     keys[i],
                     vec![OptionScore {
@@ -516,35 +484,140 @@ impl Gate {
         inputs: &[Input<'_>],
         levels: &[&str],
     ) -> Result<Vec<Score>, GateError> {
-        let decisions = self.decide_batch(inputs, levels)?;
-        let legend: Vec<String> = levels.iter().map(|s| (*s).to_string()).collect();
-        Ok(decisions
-            .into_iter()
-            .map(|d| {
-                let expected = levels
-                    .iter()
-                    .enumerate()
-                    .map(|(i, lvl)| {
-                        let p = d
-                            .scores
-                            .iter()
-                            .find(|s| s.label == *lvl)
-                            .map(|s| s.score)
-                            .unwrap_or(0.0);
-                        (i as f32) * p
-                    })
-                    .sum();
-                Score {
-                    level: d.choice,
-                    expected,
-                    confidence: d.confidence,
-                    legend: legend.clone(),
-                    scores: d.scores,
-                    cached: d.cached,
-                    latency_ms: d.latency_ms,
+        if levels.len() < 2 || levels.len() > 64 {
+            return Err(GateError::InvalidChoices);
+        }
+        if inputs.is_empty() || inputs.len() > 10_000 {
+            return Err(GateError::InvalidBatch);
+        }
+
+        let mut keys = Vec::with_capacity(inputs.len());
+        for &inp in inputs {
+            let (tag, payload): (u8, &[u8]) = match inp {
+                Input::Text(s) => {
+                    if s.trim().is_empty() {
+                        return Err(GateError::EmptyInput);
+                    }
+                    (5, s.as_bytes())
                 }
+                Input::ImageBytes(b) => {
+                    if b.is_empty() {
+                        return Err(GateError::EmptyInput);
+                    }
+                    (6, b)
+                }
+            };
+            keys.push(hash_key(tag, payload, levels));
+        }
+
+        let legend: Vec<String> = levels.iter().map(|s| (*s).to_string()).collect();
+        let t0 = Instant::now();
+        let mut guard = self.inner.lock().expect("gate mutex poisoned");
+
+        let mut out: Vec<Option<Score>> = vec![None; inputs.len()];
+        let mut seen_text: std::collections::HashMap<u64, usize> = std::collections::HashMap::new();
+        let mut uniq_texts: Vec<&str> = Vec::new();
+        let mut text_targets: Vec<Vec<usize>> = Vec::new();
+        let mut img_indices: Vec<usize> = Vec::new();
+
+        for (i, &key) in keys.iter().enumerate() {
+            if let Some(scores) = guard.cache.get(key) {
+                out[i] = Some(build_score(levels, &legend, scores, true, 0));
+                continue;
+            }
+            match inputs[i] {
+                Input::Text(s) => {
+                    if let Some(&u) = seen_text.get(&key) {
+                        text_targets[u].push(i);
+                    } else {
+                        let u = uniq_texts.len();
+                        seen_text.insert(key, u);
+                        uniq_texts.push(s);
+                        text_targets.push(vec![i]);
+                    }
+                }
+                Input::ImageBytes(_) => img_indices.push(i),
+            }
+        }
+
+        if (!uniq_texts.is_empty() || !img_indices.is_empty()) && guard.env.is_none() {
+            guard.env = Some(ort::init().with_name("weavetab-gate").build()?);
+        }
+
+        if !uniq_texts.is_empty() {
+            let env = guard.env.as_ref().unwrap().clone();
+            if guard.text.is_none() {
+                guard.text = Some(TextEngine::load(&env, &self.dir, self.threads)?);
+            }
+            let batch_scores = guard.text.as_mut().unwrap().score_batch(&uniq_texts, levels)?;
+            for (u, scores) in batch_scores.into_iter().enumerate() {
+                let first_idx = text_targets[u][0];
+                guard.cache.put(keys[first_idx], scores.clone());
+                for &orig_i in &text_targets[u] {
+                    out[orig_i] = Some(build_score(levels, &legend, scores.clone(), false, 0));
+                }
+            }
+        }
+
+        if !img_indices.is_empty() {
+            let env = guard.env.as_ref().unwrap().clone();
+            if guard.vision.is_none() {
+                guard.vision = Some(VisionEngine::load(&env, &self.dir, self.threads)?);
+            }
+            let imgs: Vec<&[u8]> = img_indices
+                .iter()
+                .filter_map(|&i| match inputs[i] {
+                    Input::ImageBytes(b) => Some(b),
+                    _ => None,
+                })
+                .collect();
+            let batch_scores = guard.vision.as_mut().unwrap().score_batch(&imgs, levels)?;
+            for (i, scores) in img_indices.into_iter().zip(batch_scores) {
+                guard.cache.put(keys[i], scores.clone());
+                out[i] = Some(build_score(levels, &legend, scores, false, 0));
+            }
+        }
+
+        let elapsed = t0.elapsed().as_millis() as u64;
+        Ok(out
+            .into_iter()
+            .map(|s| {
+                let mut sc = s.expect("all batch score items resolved");
+                sc.latency_ms = elapsed;
+                sc
             })
             .collect())
+    }
+}
+
+fn build_score(
+    levels: &[&str],
+    legend: &[String],
+    scores: Vec<OptionScore>,
+    cached: bool,
+    latency_ms: u64,
+) -> Score {
+    let expected = levels
+        .iter()
+        .enumerate()
+        .map(|(i, lvl)| {
+            let p = scores
+                .iter()
+                .find(|s| s.label == *lvl)
+                .map(|s| s.score)
+                .unwrap_or(0.0);
+            (i as f32) * p
+        })
+        .sum();
+    let top = &scores[0];
+    Score {
+        level: top.label.clone(),
+        expected,
+        confidence: top.score,
+        legend: legend.to_vec(),
+        scores,
+        cached,
+        latency_ms,
     }
 }
 
@@ -602,5 +675,74 @@ mod tests {
         img.write_to(&mut buf, image::ImageFormat::Png).unwrap();
         let tensor = vision::preprocess_image(buf.get_ref()).unwrap();
         assert_eq!(tensor.len(), 3 * 224 * 224);
+    }
+
+    #[test]
+    fn preprocesses_widescreen_letterbox() {
+        // 320x180 (16:9) with red left edge, blue right edge, white center
+        let mut img = image::RgbImage::from_pixel(320, 180, image::Rgb([255, 255, 255]));
+        for y in 0..180 {
+            for x in 0..20 {
+                img.put_pixel(x, y, image::Rgb([255, 0, 0]));
+            }
+            for x in 300..320 {
+                img.put_pixel(x, y, image::Rgb([0, 0, 255]));
+            }
+        }
+        let mut buf = std::io::Cursor::new(Vec::new());
+        img.write_to(&mut buf, image::ImageFormat::Png).unwrap();
+        let chw = vision::preprocess_image(buf.get_ref()).unwrap();
+        let plane = 224 * 224;
+        assert_eq!(chw.len(), 3 * plane);
+
+        // top letterbox row (y=0, x=112) should be near-zero after CLIP normalization
+        let top_idx = 112;
+        assert!(chw[top_idx].abs() < 0.02);
+        assert!(chw[plane + top_idx].abs() < 0.02);
+        assert!(chw[2 * plane + top_idx].abs() < 0.02);
+
+        // middle row (y=112) far-left pixel (x=2) should preserve red, far-right (x=221) should preserve blue
+        let left_idx = 112 * 224 + 2;
+        assert!(chw[left_idx] > 1.5);
+        assert!(chw[plane + left_idx] < -1.0);
+
+        let right_idx = 112 * 224 + 221;
+        assert!(chw[2 * plane + right_idx] > 1.5);
+        assert!(chw[right_idx] < -1.0);
+    }
+
+    #[test]
+    fn cache_tags_isolate_modes() {
+        let payload = b"same input";
+        let choices = ["low", "high"];
+        let tags = [1u8, 2, 3, 4, 5, 6];
+        let mut keys: Vec<u64> = tags.iter().map(|&t| hash_key(t, payload, &choices)).collect();
+        keys.sort_unstable();
+        keys.dedup();
+        assert_eq!(keys.len(), 6);
+
+        let mut c = RingCache::new(16);
+        for (i, &t) in tags.iter().enumerate() {
+            c.put(hash_key(t, payload, &choices), i);
+        }
+        for (i, &t) in tags.iter().enumerate() {
+            assert_eq!(c.get(hash_key(t, payload, &choices)), Some(i));
+        }
+    }
+
+    #[test]
+    fn extracts_visual_subject_from_questions() {
+        assert_eq!(
+            vision::extract_visual_subject("Does this image show a CAPTCHA or human verification challenge?"),
+            "a CAPTCHA or human verification challenge"
+        );
+        assert_eq!(
+            vision::extract_visual_subject("Is this a natural landscape scene rather than a software UI?"),
+            "a natural landscape scene rather than a software UI"
+        );
+        assert_eq!(
+            vision::extract_visual_subject("login modal with OAuth button"),
+            "login modal with OAuth button"
+        );
     }
 }
