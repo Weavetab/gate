@@ -22,4 +22,4 @@ Quantized INT8 ONNX single-pass decision model powering **Weavetab Gate** (`http
 
 ## Attribution & License
 Licensed under **Apache License 2.0**, derived from `knowledgator/gliclass-edge-v3.0` (Knowledgator) and `cnmoro/gliclass-edge-v3.0-onnx`.
-The AGPL-3.0 API gateway source code lives at [github.com/Weavetab/gate](https://github.com/Weavetab/gate).
+The Apache-2.0 source code lives at [github.com/Weavetab/gate](https://github.com/Weavetab/gate).
